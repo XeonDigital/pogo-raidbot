@@ -23,6 +23,12 @@ RAID_LEVEL_TO_SLASH_TIER = {
     "RAID_LEVEL_ELITE": "5",
     "RAID_LEVEL_MEGA": "mega",
     "RAID_LEVEL_MEGA_5": "mega",
+    "RAID_LEVEL_1_MAX" : "d1",
+    "RAID_LEVEL_2_MAX" : "d2",
+    "RAID_LEVEL_3_MAX" : "d3",
+    "RAID_LEVEL_4_MAX" : "d4",
+    "RAID_LEVEL_5_MAX" : "d5",
+    "RAID_LEVEL_6_MAX" : "d6"
 }
 
 
@@ -274,7 +280,7 @@ class Pokedex():
         for field in raid_bosses_embed.fields:
             embed.add_field(name=field.name, value=field.value, inline=True)
         for field in dynamax_embed.fields:
-            if field.name is not "Gigantamax (Tier 6)":
+            if field.name not in "Gigantamax (Tier 6)":
                 embed.add_field(name= "Dynamax " + field.name, value=field.value, inline=True)
             else:
                 embed.add_field(name=field.name, value=field.value, inline=True)

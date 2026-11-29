@@ -241,7 +241,14 @@ def listing_name_for_match(pokemon_name, match):
 
 class RaidTierButton(discord.ui.Button):
     def __init__(self, match):
-        label = "Mega" if match.slash_tier == "mega" else str(match.slash_tier)
+        label = "Mega Raid" if match.slash_tier == "mega" else "Raid T" + str(match.slash_tier)
+        if "d" in match.slash_tier:
+            if match.slash_tier.lower() == "d6":
+                label = "Gigantamax"
+            elif match.slash_tier == "d5":
+                label = "Legendary Dynamax"
+            else:
+                label = match.slash_tier.replace("d","Dynamax T")
         if match.shadow:
             label = f"{label} Shadow"
         super().__init__(label=label, style=discord.ButtonStyle.primary)
@@ -342,7 +349,7 @@ async def resolve_raid_boss(interaction, bot, tier, pokemon_name, weather, invit
     return match.slash_tier, listing_name_for_match(pokemon_name, match)
 
 
-async def reject_if_cannot_host(interaction, bot, invite_slots):
+async def reject_if_cannot_host(interaction, bot, invite_slots, is_max_battle = False, is_gigantamax=False):
     """Return invite_slots if hosting can continue, otherwise None."""
     from handlers.raid_lobby_handler import get_lobby_data_by_user_id
 
@@ -359,10 +366,22 @@ async def reject_if_cannot_host(interaction, bot, invite_slots):
     is_verified = discord.utils.get(interaction.user.roles, name="Verified Raid Host")
     try:
         invite_slots = int(invite_slots)
-        if not is_verified and invite_slots > 5:
-            embed = discord.Embed(title="Error", description="To host a raid with more than 5 users, you must be verified by the moderators of this server and given the 'Verified Raid Host' role to show you understand how to host a large party raid.")
-            await bot.send_ignore_error(interaction.user, "", embed=embed)
-            return None
+        if is_max_battle:
+            if invite_slots > 4 and invite_slots < 0:
+                embed = discord.embed(title="Error", description="Please enter a number between 1-4 for the number of invite slots")
+                await bot.send_ignore_error(interaction.user, "", embed=embed)
+                return None
+        #elif is_gigantamax:
+        #    if invite_slots > 10 and invite_slots < 0:
+        #        embed = discord.embed(title="Error", description="Please enter a number between 1-10 for the number of invite slots")
+        #        embed = bot.send_ignore_error(interaction.user, "", embed=embed)
+        #        await bot.send_ignore_error(interaction.user, "", embed=embed)
+        #        return None
+        else: 
+            if not is_verified and invite_slots > 5 and invite_slots < 0:
+                embed = discord.Embed(title="Error", description="To host a raid with more than 5 users, you must be verified by the moderators of this server and given the 'Verified Raid Host' role to show you understand how to host a large party raid.")
+                await bot.send_ignore_error(interaction.user, "", embed=embed)
+                return None
     except ValueError:
         pass
     return invite_slots
@@ -458,10 +477,11 @@ async def publish_raid_listing(interaction, bot, tier, pokemon_name, weather, in
             print(f"[!] Failed to log /raid command. [{error}]")
     print(f'[*][{interaction.guild}][{interaction.user.name}] Raid successfuly posted.')
 
-    try:
-        await get_counter(bot, interaction, tier, pokemon_name, weather, lobby or interaction.channel, False)
-    except Exception as error:
-        print(f"[!][{interaction.guild}][{interaction.user.name}] Failed to post raid counters. [{error}]")
+    if "d" not in tier:
+        try:
+            await get_counter(bot, interaction, tier, pokemon_name, weather, lobby or interaction.channel, False)
+        except Exception as error:
+            print(f"[!][{interaction.guild}][{interaction.user.name}] Failed to post raid counters. [{error}]")
 
     try:
         await SH.toggle_raid_sticky(bot, interaction, int(interaction.channel.id), int(interaction.guild.id))
@@ -469,7 +489,7 @@ async def publish_raid_listing(interaction, bot, tier, pokemon_name, weather, in
         print(f'[!] Exception occurred during toggle of raid sticky. [{error}]')
 
 
-async def process_raid(interaction: discord.Interaction, bot, tier, pokemon_name, weather, invite_slots, already_resolved=False):
+async def process_raid(interaction: discord.Interaction, bot, tier, pokemon_name, weather, invite_slots, already_resolved=False, is_max_battle=False):
     invite_slots = await reject_if_cannot_host(interaction, bot, invite_slots)
     if invite_slots is None:
         return
@@ -478,3 +498,18 @@ async def process_raid(interaction: discord.Interaction, bot, tier, pokemon_name
         return
     tier, pokemon_name, weather, embed = resolved
     await publish_raid_listing(interaction, bot, tier, pokemon_name, weather, invite_slots, embed)
+
+
+async def proccess_max_battle(interaction: discord.Interaction, bot, tier, pokemon_name, invite_slots, already_resolved=False):
+    if tier == 6:
+        invite_slots = await reject_if_cannot_host(inteaction, bot, invite_slots, is_gigantamax=True)
+    else:
+        invite_slots = await reject_if_cannot_host(inteaction, bot, invite_slots, is_max_battle=True)
+    if invite_slots is None:
+        return
+    resolved = await resolve_and_validate_raid(interaction, bot, tier, pokemon_name, weather, invite_slots, already_resolved=False)
+    if resolved is None:
+        return
+    tier, pokemon_name, _ , embed = resolved
+    await publish_raid_listing(interaction, bot, tier, pokemon_name, weather, invite_slots, embed)
+        

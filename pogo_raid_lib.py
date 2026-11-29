@@ -2,7 +2,7 @@ import discord
 from discord.ext import commands
 from fuzzywuzzy import fuzz
 from fuzzywuzzy import process
-from data.formats import *
+from data import formats as F
 from data.pokemon import POKEBATTLER_LINK, RAID_COUNTER_GUIDE
 from handlers.pokebattler.pokemon_images import image_url
 from handlers.pokebattler.pokemon_lookup import find_pokemon, suggest_pokemon
@@ -13,7 +13,6 @@ import string
 
 # Remove literal "shadow" anywhere in the string (case-insensitive); used when input mentions Shadow raids.
 _SHADOW_SUBSTRING = re.compile(r"shadow", re.IGNORECASE)
-
 
 def normalize_shadow_pokemon_name_for_lookup(name: str) -> str:
     """
@@ -148,14 +147,17 @@ def validate_and_format_message(interaction,
 def validate_tier(tier):
     tier = tier.lower()
     response = ""
-    is_valid = True
-
-    if tier.lower() in TIERS:
-        response = tier.title()
+    is_valid = False
+    if "d" in tier:
+        if tier.lower() in F._VALID_MAX_TIERS:
+            is_valid = True
+            response = tier.title()
     else:
-        is_valid = False
+        if tier.lower() in F._VALID_RAID_TIERS:
+            is_valid = True
+            response = tier.title()
+    if not is_valid:
         response = format_invalid_tier_message(tier)
-
     return(is_valid, response)
 
 def format_invalid_tier_message(tier):
@@ -268,8 +270,8 @@ def validate_weather_argument(weather):
     is_valid = False
     suggestion = ""
     # Search for valid weather type (dictionary keys)
-    if weather in WEATHER_TO_OUTPUT.keys():
-        response = f"{WEATHER_TO_EMOJI.get(weather)}"# {WEATHER_TO_OUTPUT.get(weather)}"
+    if weather in F.WEATHER_TO_OUTPUT.keys():
+        response = f"{F.WEATHER_TO_EMOJI.get(weather)}"# {WEATHER_TO_OUTPUT.get(weather)}"
         is_valid = True
     else:
         response, suggestion = format_invalid_weather_message(weather)
