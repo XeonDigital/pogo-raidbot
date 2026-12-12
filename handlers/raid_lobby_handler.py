@@ -170,6 +170,29 @@ async def add_lobby_to_table(bot, lobby_channel_id, host_user_id, raid_id, guild
                                0,
                                0)
 
+LOBBY_MEMBER_PERMISSIONS = discord.PermissionOverwrite(read_messages=True,
+                                                       #send_messages=True,
+                                                       embed_links=True,
+                                                       attach_files=True)
+
+def lobby_overwrites(bot, guild):
+    """Permissions for a private lobby channel, before anyone is let in."""
+    overwrites = {
+        guild.default_role: discord.PermissionOverwrite(read_messages=False),
+        bot.user: discord.PermissionOverwrite(read_messages=True,
+                                              send_messages=True,
+                                              embed_links=True,
+                                              manage_channels=True,
+                                              manage_messages=True)
+    }
+    raid_moderator_role = discord.utils.get(guild.roles, name="Raid Moderator")
+    if raid_moderator_role:
+        overwrites[raid_moderator_role] = discord.PermissionOverwrite(read_messages=True)
+    muted_role = discord.utils.get(guild.roles, name="Muted")
+    if muted_role:
+        overwrites[muted_role] = discord.PermissionOverwrite(send_messages=False)
+    return overwrites
+
 async def create_raid_lobby(interaction: discord.Interaction, bot, raid_message_id, raid_host_member, time_to_remove_lobby, invite_slots) -> discord.TextChannel:
     guild = interaction.guild
     raid_lobby_category_channel_data = await get_raid_lobby_category_by_guild_id(bot, guild.id)
@@ -178,27 +201,9 @@ async def create_raid_lobby(interaction: discord.Interaction, bot, raid_message_
     raid_lobby_category_channel_id = raid_lobby_category_channel_data.get("category_id")
     raid_lobby_category_channel = bot.get_channel(int(raid_lobby_category_channel_id))
 
-    raid_moderator_role = discord.utils.get(guild.roles, name="Raid Moderator")
     lobby_member_role = discord.utils.get(guild.roles, name="Lobby Member")
-    muted_role = discord.utils.get(guild.roles, name="Muted")
-    overwrites = {
-        guild.default_role: discord.PermissionOverwrite(read_messages=False),
-        raid_host_member: discord.PermissionOverwrite(read_messages=True,
-                                                      #send_messages=True,
-                                                      embed_links=True,
-                                                      attach_files=True),
-        bot.user: discord.PermissionOverwrite(read_messages=True,
-                                              send_messages=True,
-                                              embed_links=True,
-                                              manage_channels=True,
-                                              manage_messages=True)
-    }
-
-    if raid_moderator_role:
-        overwrites.update({raid_moderator_role: discord.PermissionOverwrite(read_messages=True)})
-
-    if muted_role:
-        overwrites.update({muted_role:discord.PermissionOverwrite(send_messages=False)})
+    overwrites = lobby_overwrites(bot, guild)
+    overwrites[raid_host_member] = LOBBY_MEMBER_PERMISSIONS
 
     reason = "Spawning new raid lobby for [{}]".format(raid_host_member.name)
     try:

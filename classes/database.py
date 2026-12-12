@@ -1,6 +1,8 @@
 """
 Database class containing wrappers for the asyncpg pool instance.
 """
+import contextlib
+
 import asyncpg
 
 
@@ -20,6 +22,13 @@ class Database():
         context manager.
         """
         return self.__pool.acquire()
+
+    @contextlib.asynccontextmanager
+    async def transaction(self):
+        """A connection inside a transaction: committed on exit, rolled back on an exception."""
+        async with self.__pool.acquire() as conn:
+            async with conn.transaction():
+                yield conn
 
     async def execute(self, *args, **kwargs):
         """Wrapper for single execute call"""

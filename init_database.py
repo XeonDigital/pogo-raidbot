@@ -159,6 +159,56 @@ CREATE TABLE IF NOT EXISTS pokedex.pokemon_stats(
 '''
 
 
+# /host listings: one-line posts people join with buttons, then a private squad channel once full.
+HOST_TABLES = '''
+CREATE SCHEMA IF NOT EXISTS hostdata;
+
+CREATE TABLE IF NOT EXISTS hostdata.host_listings(
+  message_id   BIGINT PRIMARY KEY,
+  channel_id   BIGINT NOT NULL,
+  host_user_id BIGINT NOT NULL,
+  boss_name    TEXT NOT NULL,
+  tier_label   TEXT NOT NULL,
+  raid_type    TEXT NOT NULL,
+  squad_size   INT NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL,
+  expires_at   TIMESTAMPTZ NOT NULL,
+  completed    BOOLEAN NOT NULL DEFAULT FALSE  -- TRUE once hosted. Listings that never fill are deleted.
+);
+-- One open listing per host.
+CREATE UNIQUE INDEX IF NOT EXISTS host_listings_open_host_idx ON hostdata.host_listings(host_user_id) WHERE NOT completed;
+
+-- A user can queue in several listings at once.
+CREATE TABLE IF NOT EXISTS hostdata.host_listing_members(
+  message_id BIGINT NOT NULL REFERENCES hostdata.host_listings(message_id) ON DELETE CASCADE,
+  user_id    BIGINT NOT NULL,
+  joined_at  TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (message_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS host_listing_members_user_idx ON hostdata.host_listing_members(user_id);
+
+CREATE TABLE IF NOT EXISTS hostdata.host_squads(
+  id           INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  guild_id     BIGINT NOT NULL,
+  guild_name   TEXT NOT NULL,
+  host_user_id BIGINT NOT NULL,
+  boss_name    TEXT NOT NULL,
+  tier_label   TEXT NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL,
+  closes_at    TIMESTAMPTZ NOT NULL,
+  channel_id   BIGINT NOT NULL,
+  closed       BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+-- user_id is the key, so a user is in at most one squad; joining a new one replaces the old.
+CREATE TABLE IF NOT EXISTS hostdata.host_squad_members(
+  user_id  BIGINT PRIMARY KEY,
+  squad_id INTEGER NOT NULL REFERENCES hostdata.host_squads(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS host_squad_members_squad_idx ON hostdata.host_squad_members(squad_id);
+'''
+
+
 async def initialize_database():
   conn = await asyncpg.connect(database=os.getenv('DATABASE'),
                                port=os.getenv('PORT'),
@@ -177,6 +227,7 @@ async def initialize_database():
   await conn.execute(REQUEST_TABLE)
   await conn.execute(RAID_STICKIES)
   await conn.execute(POKEDEX_SCHEMA)
+  await conn.execute(HOST_TABLES)
   #await conn.execute(friend_code_table_update)
   #await conn.execute(UPDATE_WEIGHT_COLUMN)
   await conn.close()

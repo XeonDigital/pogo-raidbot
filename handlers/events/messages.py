@@ -1,6 +1,7 @@
 import discord
 
 from handlers import helpers as H
+from handlers import host_handler as HH
 from handlers import request_handler as REQH
 from handlers import raid_handler as RH
 from handlers import raid_lobby_handler as RLH
@@ -17,6 +18,9 @@ async def on_message_handle(message, bot):
 
     if bot.categories_allowed and raid_lobby_channel:
         await RLH.log_message_in_raid_lobby_channel(bot, message, raid_lobby_channel, raid_lobby_channel_data)
+        return True
+
+    if await HH.log_squad_message(message, bot):
         return True
 
     raid_channel = await RH.check_if_valid_raid_channel(bot, message.channel.id)

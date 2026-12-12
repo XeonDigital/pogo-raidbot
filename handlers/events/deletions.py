@@ -1,6 +1,7 @@
 import discord
 
 from handlers import helpers as H
+from handlers import host_handler as HH
 from handlers import request_handler as REQH
 from handlers import raid_handler as RH
 from handlers import raid_lobby_handler as RLH
@@ -49,6 +50,7 @@ async def request_delete_handle(payload, bot):
 async def raw_message_delete_handle(payload, bot):
     if await RH.check_if_valid_raid_channel(bot, payload.channel_id):
         await raid_delete_handle(payload, bot)
+        await HH.listing_message_deleted(bot, payload.message_id)
 
     if await REQH.check_if_valid_request_channel(bot, payload.channel_id):
         await request_delete_handle(payload, bot)
@@ -69,6 +71,9 @@ async def on_guild_channel_delete(channel, bot):
     if lobby_data:
         await RLH.remove_listing_for_lobby(bot, lobby_data)
         await RLH.remove_lobby_by_lobby_id(bot, lobby_data)
+        return
+
+    if await HH.squad_channel_deleted(bot, channel):
         return
 
     await RLH.check_if_log_channel_and_purge_data(bot, channel.id)

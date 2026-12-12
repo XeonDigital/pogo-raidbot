@@ -9,8 +9,28 @@ from data import formats as F
 from handlers.pokebattler import api_helper as AH
 from handlers.pokebattler import pokebattler_api as API
 from handlers.pokebattler.pokemon_images import fetch_asset_index
-from handlers.pokebattler.pokemon_lookup import DEFAULT_NAMES, build_entries, display_pokemon, find_pokemon, load_cache, max_battle_bosses, save_pokemon
+from handlers.pokebattler.pokemon_lookup import DEFAULT_NAMES, build_entries, display_pokemon, find_pokemon, load_cache, max_battle_bosses, normalize_key, save_pokemon
 from pogo_raid_lib import normalize_shadow_pokemon_name_for_lookup
+
+_GIGANTAMAX_SUFFIX = "_GIGANTAMAX"
+_ETERNAMAX_SUFFIX = "_ETERNAMAX"
+
+
+def max_boss_display_name(boss_id):
+    """``CHARIZARD_GIGANTAMAX`` -> ``Gmax Charizard``; other bosses use their dex display name."""
+    base = boss_id.removesuffix("_FORM")
+    if base.endswith(_GIGANTAMAX_SUFFIX):
+        return f"Gmax {display_pokemon(base.removesuffix(_GIGANTAMAX_SUFFIX))[0]}"
+    return display_pokemon(boss_id)[0]
+
+
+def max_boss_keys(boss_id):
+    """Normalized spellings a host may type for a max battle boss, without the "gmax" prefix."""
+    base = boss_id.removesuffix("_FORM")
+    species = base.removesuffix(_GIGANTAMAX_SUFFIX).removesuffix(_ETERNAMAX_SUFFIX)
+    name, row = display_pokemon(boss_id)
+    return {normalize_key(spelling) for spelling in (base, species, name, *((row or {}).get("aliases") or []))}
+
 
 RAID_LEVEL_TO_SLASH_TIER = {
     "RAID_LEVEL_1": "1",
@@ -83,7 +103,24 @@ class Pokedex():
         self.moves = API.fetch_moves()
 
     def update_raids_cache(self):
-        self.raids = API.fetch_raids_filtered()
+        raw = API.fetch_raids()
+        self.raids = API.filter_current_raids(raw)
+        self.max_battles = API.filter_current_max_battles(raw)
+
+    def matching_max_bosses(self, pokemon_name, raid_type=None):
+        """Max battles on rotation whose boss matches the typed name."""
+        needle = normalize_key(pokemon_name)
+        if not needle:
+            return []
+        matches = []
+        for entry in self.max_battles:
+            boss_id, tier = entry["pokemon"], entry["tier"]
+            kind = "gigantamax" if tier in API.GIGANTAMAX_TIERS else "dynamax"
+            if raid_type and kind != raid_type:
+                continue
+            if needle in max_boss_keys(boss_id):
+                matches.append(SimpleNamespace(pokemon_id=boss_id, name=max_boss_display_name(boss_id), tier=tier, raid_type=kind))
+        return matches
 
     def current_raid_bosses(self):
         """

@@ -82,6 +82,12 @@ async def lobby_removal_loop(bot):
     await bot.wait_until_ready()
     await SH.start_lobby_removal_loop(bot)
 
+async def host_expiry_loop(bot):
+    """Closes /host listings and squad channels as their time runs out."""
+    await bot.wait_until_ready()
+    from handlers import host_handler as HH
+    await HH.start_host_expiry_loop(bot)
+
 async def applicant_loop(bot):
     """Processes raid applicants and adds them to raids."""
     await bot.wait_until_ready()
