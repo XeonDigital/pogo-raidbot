@@ -8,6 +8,7 @@ from discord.ext import commands
 from tasks import *
 import classes.database as database
 import classes.pokedex as pokedex
+from classes.host_views import HostListingView, SquadView
 #from classes import database
 #from classes import pokedex
 
@@ -40,6 +41,10 @@ class Bot(commands.Bot):
         self.loop.create_task(applicant_loop(self))
         self.loop.create_task(lobby_removal_loop(self))
         self.loop.create_task(pokedex_refresh_loop(self))
+        self.loop.create_task(host_expiry_loop(self))
+        # Persistent /host buttons: one instance handles every listing and squad channel, even after a restart.
+        self.add_view(HostListingView())
+        self.add_view(SquadView())
         # do we wanna print to show everything is synced properly lol
         # just add print statement here if u want it
 

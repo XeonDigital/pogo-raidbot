@@ -67,6 +67,15 @@ def filter_current_raids(raids):
 def fetch_raids_filtered():
     return filter_current_raids(fetch_raids())
 
+GIGANTAMAX_TIERS = ("RAID_LEVEL_6_MAX", "RAID_LEVEL_6_5_MAX")
+
+def filter_current_max_battles(raids):
+    """[{"pokemon": pokebattler id, "tier": tier id}] for every max battle on rotation now."""
+    # Past and future max tiers end in _MAX_LEGACY and _MAX_FUTURE.
+    return [{"pokemon": raid["pokemon"], "tier": tier["tier"]}
+            for tier in (raids or {}).get("tiers") or [] if tier["tier"].endswith("_MAX")
+            for raid in tier["raids"]]
+
 def summarize_raids(raw_raids):
     """
     Build a compact summary of the /raids payload.
